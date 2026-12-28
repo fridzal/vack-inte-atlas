@@ -11,14 +11,29 @@ const lander = [
     {namn: "island", kod: "is"}
 ]
 
-const land = lander[Math.floor(Math.random() * lander.length)]
-flagga.src = `https://flagcdn.com/w320/${land.kod}.png`
+let land
+
+function nyFlagga() {
+    land = lander[Math.floor(Math.random() * lander.length)]
+    flagga.src = `https://flagcdn.com/w320/${land.kod}.png`
+
+    svar.value = ""
+}
+
+nyFlagga()
+
+svar.addEventListener("keydown", function (event) {
+    if (event.key === "Enter") {
+        skickaknapp.click()
+    }
+})
 
 skickaknapp.addEventListener("click", function () {
     const gissning = svar.value.trim().toLowerCase()
 
     if (gissning === land.namn) {
         resultat.textContent = "Rätt!"
+        nyFlagga()
     } else {
         resultat.textContent = "Fel!"
     }
