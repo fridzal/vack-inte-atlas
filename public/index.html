@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Väck Inte Atlas</title>
+
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <h1>Väck inte Atlas</h1>
+
+    <!-- 1. Skriv namn och välj rum -->
+    <form id="startsida">
+        <label for="namn">Ditt namn</label>
+        <input type="text" id="namn" maxlength="16" autocomplete="off" required>
+
+        <label for="kod">Rumskod (lämna tom för ett nytt rum)</label>
+        <input type="text" id="kod" maxlength="4" autocomplete="off" pattern="[A-Za-z]{4}" title="Fyra bokstäver">
+
+        <button>Gå in</button>
+    </form>
+
+    <!-- 2. Själva rummet -->
+    <main id="rummet" hidden>
+        <p>Rum <strong id="rumskod"></strong> <button id="lankknapp" type="button">Kopiera länk</button></p>
+
+        <ul id="spelarlista"></ul>
+
+        <p id="resultat" aria-live="polite"></p>
+
+        <!-- Syns före och efter ett spel, för den som startar -->
+        <form id="installningar" hidden>
+            <label for="lage">Läge</label>
+            <select id="lage">
+                <option value="egen">Egen tid: 10 sekunder varje tur</option>
+                <option value="gemensam">Gemensam tid: ingen vet när Atlas vaknar</option>
+            </select>
+
+            <label for="antalLiv">Liv</label>
+            <select id="antalLiv">
+                <option>1</option>
+                <option>2</option>
+                <option selected>3</option>
+                <option>5</option>
+            </select>
+
+            <button id="startknapp">Starta</button>
+        </form>
+
+        <p id="vantar" hidden></p>
+
+        <!-- Syns medan man spelar -->
+        <div id="spelet" hidden>
+            <p id="tur"></p>
+            <p id="tid"></p>
+
+            <img src="" alt="Flagga att gissa" id="flagga">
+
+            <form id="svarsform">
+                <label for="svar">Vilket land?</label>
+                <input type="text" id="svar" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false">
+                <button id="skickaknapp">Viska</button>
+            </form>
+        </div>
+    </main>
+
+    <p id="fel" role="alert"></p>
+
+    <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+    // Inställningar för Cloudflare
+    "name": "vack-inte-atlas",
+    "main": "server/index.js",
+    "compatibility_date": "2026-12-01",
+
+    // Allt i public/ är själva sidan som spelarna ser
+    "assets": { "directory": "./public" },
+
+    // Varje spelrum blir ett eget Rum-objekt (se server/rum.js)
+    "durable_objects": {
+        "bindings": [{ "name": "RUM", "class_name": "Rum" }]
+    },
+    "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Rum"] }]
+}
