@@ -5,10 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Väck Inte Atlas</title>
 
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Holtwood+One+SC&family=Zilla+Slab:wght@500;700&display=swap">
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
     <h1>Väck inte Atlas</h1>
+
+    <!-- Stugan syns på startsidan och pickupen när man spelar. styles.css väljer. -->
+    <img class="scen stuga" src="bilder/stuga.webp" alt="">
+    <img class="scen pickup" src="bilder/pickup.webp" alt="">
 
     <!-- 1. Skriv namn och välj rum -->
     <form id="startsida">
@@ -23,7 +28,7 @@
 
     <!-- 2. Själva rummet -->
     <main id="rummet" hidden>
-        <p>Rum <strong id="rumskod"></strong> <button id="lankknapp" type="button">Kopiera länk</button></p>
+        <p id="rumsrad">Rum <strong id="rumskod"></strong> <button id="lankknapp" type="button">Kopiera länk</button></p>
 
         <ul id="spelarlista"></ul>
 
@@ -52,8 +57,11 @@
 
         <!-- Syns medan man spelar -->
         <div id="spelet" hidden>
-            <p id="tur"></p>
-            <p id="tid"></p>
+            <div id="atlasrad">
+                <img id="atlas" src="bilder/atlas-drommer.png" alt="">
+                <p id="tur"></p>
+                <p id="tid"></p>
+            </div>
 
             <img src="" alt="Flagga att gissa" id="flagga">
 

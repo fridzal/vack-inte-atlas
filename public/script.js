@@ -20,6 +20,7 @@ const vantar = document.getElementById("vantar")
 const spelet = document.getElementById("spelet")
 const tur = document.getElementById("tur")
 const tid = document.getElementById("tid")
+const atlas = document.getElementById("atlas")
 const flagga = document.getElementById("flagga")
 const svarsform = document.getElementById("svarsform")
 const svar = document.getElementById("svar")
@@ -28,6 +29,7 @@ const skickaknapp = document.getElementById("skickaknapp")
 let server            // uppkopplingen till servern
 let vaknar = null     // klockslaget då Atlas vaknar (null = hemligt)
 let hadeAtlas = false
+let klosTill = 0      // Atlas visar klorna fram till det här klockslaget
 
 // Kom man hit via en länk står rumskoden redan i adressen: ?rum=ABCD
 kod.value = new URLSearchParams(location.search).get("rum") || ""
@@ -78,6 +80,7 @@ function gaIn(rum) {
     server.addEventListener("close", function () {
         startsida.hidden = false
         rummet.hidden = true
+        document.body.classList.remove("spelar")
         vaknar = null
         hadeAtlas = false
 
@@ -119,7 +122,15 @@ function visa(l) {
     const jagArVard = l.dittId === l.vardId
     const jagHarAtlas = l.turId === l.dittId
 
+    // Atlas har precis vaknat: visa klorna i en och en halv sekund
+    const vaknade = l.meddelande.startsWith("Atlas vaknade")
+    if (vaknade && l.meddelande !== resultat.textContent) {
+        klosTill = Date.now() + 1500
+    }
+
     resultat.textContent = l.meddelande
+    resultat.classList.toggle("vaknade", vaknade)
+    document.body.classList.toggle("spelar", spelas)
     visaSpelare(l)
 
     installningar.hidden = spelas || !jagArVard
@@ -161,20 +172,56 @@ function visaSpelare(l) {
     for (const s of l.spelare) {
         const rad = document.createElement("li")
         const du = s.id === l.dittId ? " (du)" : ""
-        const liv = l.fas === "lobby" ? "" : `, liv: ${s.liv}`
 
-        rad.textContent = s.namn + du + liv
+        rad.textContent = s.namn + du
+        if (l.fas !== "lobby") {
+            rad.append(hastskor(s.liv))
+        }
         rad.classList.toggle("harAtlas", s.id === l.turId)
         rad.classList.toggle("ute", l.fas !== "lobby" && s.liv === 0)
         spelarlista.append(rad)
     }
 }
 
+// Ett liv = en hästsko
+function hastskor(antal) {
+    const skor = document.createElement("span")
+    skor.className = "hastskor"
+    skor.setAttribute("role", "img")
+    skor.setAttribute("aria-label", antal === 0 ? "ute" : `${antal} liv`)
+
+    for (let i = 0; i < antal; i++) {
+        skor.append(document.createElement("i"))
+    }
+
+    return skor
+}
+
 function visaTid() {
+    let min = "drommer"
+
     if (vaknar === null) {
-        tid.textContent = "Atlas kan vakna när som helst..."
+        // Gemensam tid är hemlig, så Atlas får inte avslöja något
+        tid.textContent = "?"
     } else {
-        tid.textContent = Math.max(0, Math.ceil((vaknar - Date.now()) / 1000))
+        const kvar = Math.max(0, Math.ceil((vaknar - Date.now()) / 1000))
+        tid.textContent = kvar
+
+        if (kvar <= 3) {
+            min = "oga"
+        } else if (kvar <= 6) {
+            min = "ora"
+        }
+    }
+
+    if (Date.now() < klosTill) {
+        min = "klos"
+    }
+
+    // Byt bara bild när den faktiskt ska bli en annan
+    if (atlas.dataset.min !== min) {
+        atlas.dataset.min = min
+        atlas.src = `bilder/atlas-${min}.png`
     }
 }
 
