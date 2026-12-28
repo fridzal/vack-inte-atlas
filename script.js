@@ -14,7 +14,12 @@ const lander = [
 let land
 
 function nyFlagga() {
-    land = lander[Math.floor(Math.random() * lander.length)]
+    const forraLand = land
+
+    while (land === forraLand) {
+        land = lander[Math.floor(Math.random() * lander.length)]
+    }
+
     flagga.src = `https://flagcdn.com/w320/${land.kod}.png`
 
     svar.value = ""
