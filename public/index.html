@@ -9,37 +9,128 @@
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <h1>Väck inte Atlas</h1>
+    <!-- 1. Startsidan -->
+    <div id="start">
+        <header>
+            <h1>Väck inte Atlas</h1>
+            <p>Gissa flaggan och kasta katten vidare innan han vaknar</p>
+        </header>
 
-    <!-- Stugan syns på startsidan och pickupen när man spelar. styles.css väljer. -->
-    <img class="scen stuga" src="bilder/stuga.webp" alt="">
-    <img class="scen pickup" src="bilder/pickup.webp" alt="">
+        <!-- Atlas sover på mattan och byter ställning ibland -->
+        <div id="sovplats">
+            <img class="matta" src="bilder/matta.webp" alt="">
+            <img id="sovkatt" src="bilder/atlas-boll.png" alt="Atlas sover">
+            <span class="zzz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span>
+        </div>
 
-    <!-- 1. Skriv namn och välj rum -->
-    <form id="startsida">
-        <label for="namn">Ditt namn</label>
-        <input type="text" id="namn" maxlength="16" autocomplete="off" required>
+        <div id="vanster">
+            <section id="spelarkort" class="papper">
+                <div class="rubrik">
+                    <h2>Vem är du?</h2>
+                    <button id="hjalpknapp" class="lank" type="button">Så spelar man</button>
+                </div>
+                <label for="namn">Namn</label>
+                <input type="text" id="namn" maxlength="16" autocomplete="off">
+                <fieldset id="figurval">
+                    <legend class="osynlig">Välj figur</legend>
+                    <label><input type="radio" name="figur" value="bjorn" checked><img src="bilder/figur-bjorn.webp" alt="Björn"></label>
+                    <label><input type="radio" name="figur" value="hare"><img src="bilder/figur-hare.webp" alt="Hare"></label>
+                    <label><input type="radio" name="figur" value="gravling"><img src="bilder/figur-gravling.webp" alt="Grävling"></label>
+                    <label><input type="radio" name="figur" value="alg"><img src="bilder/figur-alg.webp" alt="Älg"></label>
+                    <label><input type="radio" name="figur" value="uggla"><img src="bilder/figur-uggla.webp" alt="Uggla"></label>
+                    <label><input type="radio" name="figur" value="varg"><img src="bilder/figur-varg.webp" alt="Varg"></label>
+                    <label><input type="radio" name="figur" value="baver"><img src="bilder/figur-baver.webp" alt="Bäver"></label>
+                    <label><input type="radio" name="figur" value="tvattbjorn"><img src="bilder/figur-tvattbjorn.webp" alt="Tvättbjörn"></label>
+                </fieldset>
+            </section>
 
-        <label for="kod">Rumskod (lämna tom för ett nytt rum)</label>
-        <input type="text" id="kod" maxlength="4" autocomplete="off" pattern="[A-Za-z]{4}" title="Fyra bokstäver">
+            <form id="kodkort" class="papper">
+                <h2 id="kodrubrik">Gå med i ett rum</h2>
+                <div class="rad">
+                    <input type="text" id="kod" maxlength="4" autocomplete="off" aria-label="Rumskod" placeholder="Kod">
+                    <button id="ingang">Gå med</button>
+                </div>
+            </form>
 
-        <button>Gå in</button>
-    </form>
+            <form id="skapakort" class="papper">
+                <h2>Skapa ett rum</h2>
+                <fieldset class="val">
+                    <legend>Tid</legend>
+                    <label><input type="radio" name="tid" value="egen" checked><span>Egen</span></label>
+                    <label><input type="radio" name="tid" value="gemensam"><span>Hemlig</span></label>
+                </fieldset>
+                <fieldset class="val">
+                    <legend>Liv</legend>
+                    <label><input type="radio" name="liv" value="1"><span>1</span></label>
+                    <label><input type="radio" name="liv" value="2"><span>2</span></label>
+                    <label><input type="radio" name="liv" value="3" checked><span>3</span></label>
+                    <label><input type="radio" name="liv" value="5"><span>5</span></label>
+                </fieldset>
+                <button>Skapa rum</button>
+            </form>
+        </div>
 
-    <!-- 2. Själva rummet -->
+        <!-- Mall: listan fylls med exempel i script.js tills öppna rum finns på riktigt -->
+        <section id="oppnarum" class="papper">
+            <div class="rubrik">
+                <h2>Öppna rum</h2>
+                <strong class="snart">Kommer snart</strong>
+            </div>
+            <ul id="rumslista"></ul>
+        </section>
+
+        <p id="fel" role="alert"></p>
+    </div>
+
+    <dialog id="hjalp" class="papper" aria-labelledby="hjalprubrik">
+        <h2 id="hjalprubrik">Så spelar man</h2>
+        <ol>
+            <li>Den som har Atlas i knät ser en flagga och skriver landet.</li>
+            <li>Rätt svar kastar Atlas vidare. Fel svar? Gissa igen!</li>
+            <li>Brinner stubinen ner vaknar han, och då tappar du ett hjärta.</li>
+            <li>Sista spelaren med hjärtan kvar vinner.</li>
+        </ol>
+        <p><b>Egen tid:</b> alla får 10 sekunder var, men tiden krymper ju längre ni spelar.<br><b>Hemlig tid:</b> alla delar på samma tid, och ingen vet när den tar slut.</p>
+        <form method="dialog"><button>Jag fattar</button></form>
+    </dialog>
+
+    <!-- 2. Rummet där alla syns -->
     <main id="rummet" hidden>
-        <p id="rumsrad">Rum <strong id="rumskod"></strong> <button id="lankknapp" type="button">Kopiera länk</button></p>
+        <button id="lankknapp" type="button"></button>
 
-        <ul id="spelarlista"></ul>
+        <!-- script.js ställer ut figurerna och Atlas här -->
+        <div id="scen">
+            <div id="flaggram">
+                <img src="" alt="Flagga att gissa" id="flagga">
+                <strong id="facit"></strong>
+            </div>
+            <!-- Mitt i ringen: matta i stugan, lägereld utomhus -->
+            <img id="matta" src="bilder/matta.webp" alt="">
+            <div id="eld">
+                <img src="bilder/ved.png" alt="">
+                <img class="laga" src="bilder/eld.png" alt="">
+            </div>
 
-        <p id="resultat" aria-live="polite"></p>
+            <div id="figurer"></div>
+            <img id="atlas" src="bilder/atlas-drommer.png" alt="Atlas">
+        </div>
 
-        <!-- Syns före och efter ett spel, för den som startar -->
-        <form id="installningar" hidden>
-            <label for="lage">Läge</label>
+        <!-- Stubinen brinner ner medan tiden går -->
+        <div id="stubin">
+            <div id="bana"><div id="rep"><i id="gnista"></i></div></div>
+            <span id="tid"></span>
+        </div>
+
+        <form id="svarsform">
+            <input type="text" id="svar" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Vilket land?" enterkeyhint="send">
+            <button id="skickaknapp">Viska</button>
+        </form>
+
+        <form id="installningar" class="papper">
+            <label for="lage">Tid</label>
             <select id="lage">
-                <option value="egen">Egen tid: 10 sekunder varje tur</option>
-                <option value="gemensam">Gemensam tid: ingen vet när Atlas vaknar</option>
+                <option value="egen">Egen, krymper efter hand</option>
+                <option value="gemensam">Hemlig, delas av alla</option>
             </select>
 
             <label for="antalLiv">Liv</label>
@@ -51,29 +142,28 @@
             </select>
 
             <button id="startknapp">Starta</button>
+            <button id="bjudknapp" type="button">Kopiera länk till en kompis</button>
         </form>
 
-        <p id="vantar" hidden></p>
-
-        <!-- Syns medan man spelar -->
-        <div id="spelet" hidden>
-            <div id="atlasrad">
-                <img id="atlas" src="bilder/atlas-drommer.png" alt="">
-                <p id="tur"></p>
-                <p id="tid"></p>
-            </div>
-
-            <img src="" alt="Flagga att gissa" id="flagga">
-
-            <form id="svarsform">
-                <label for="svar">Vilket land?</label>
-                <input type="text" id="svar" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false">
-                <button id="skickaknapp">Viska</button>
-            </form>
-        </div>
+        <p id="vantar" class="papper"></p>
     </main>
 
-    <p id="fel" role="alert"></p>
+    <!-- 3. Slutskärmen -->
+    <section id="slut" hidden>
+        <h2 id="vinnarnamn"></h2>
+        <div id="vinnare">
+            <img id="vinnarfigur" src="" alt="">
+            <img id="vinnarkatt" src="bilder/atlas-drommer.png" alt="">
+        </div>
+        <ol id="placeringar" class="papper"></ol>
+        <div id="slutknappar">
+            <button id="igenknapp" type="button">Spela igen</button>
+            <button id="andraknapp" type="button">Ändra regler</button>
+        </div>
+    </section>
+
+    <!-- Läses upp för den som använder skärmläsare, syns inte -->
+    <p id="upplasning" class="osynlig" aria-live="polite"></p>
 
     <script src="script.js"></script>
 </body>

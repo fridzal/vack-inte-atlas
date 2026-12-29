@@ -2,26 +2,43 @@
 // hur mycket tid som är kvar och vem som tappar liv.
 
 import { lander } from "./lander.js"
+import { arRatt } from "./svar.js"
 
 const MAX_SPELARE = 8
-const SEKUNDER_PER_TUR = 10       // läget "egen"
+const TIDER = [10, 8, 6, 5, 4]    // sekunder per tur, i läget "egen"
+const VARV_PER_TID = 3            // så många varv runt ringen innan tiden krymper
 const KORTASTE_BOMB = 15          // läget "gemensam": Atlas vaknar någon gång
 const LANGSTA_BOMB = 35           // mellan de här två, och ingen vet när
+const NYSS_VISADE = 20            // flaggor som får vänta när leken blandas om
 const MINUTER_UTAN_SPEL = 15      // sedan stängs ett bortglömt rum
+const PAUS_KAST = 900             // millisekunder medan Atlas flyger
+const PAUS_VAKEN = 2400           // millisekunder medan Atlas är arg
+
+const FIGURER = ["bjorn", "hare", "gravling", "alg", "uggla", "varg", "baver", "tvattbjorn"]
 
 export class Rum {
     constructor() {
-        this.spelare = []         // { id, namn, liv, uppkoppling }
+        this.spelare = []         // { id, namn, figur, liv, plats, ratt, uppkoppling }
         this.fas = "lobby"        // "lobby", "spel" eller "slut"
         this.lage = "egen"        // "egen" eller "gemensam"
         this.startliv = 3
         this.turId = null         // id på den som har Atlas
         this.land = null
-        this.kortlek = []         // blandade länder som inte visats än
+        this.kortlek = null       // blandade länder som inte visats än
+        this.visade = []          // koderna på dem som har visats
+        this.varv = 0             // hela varv runt ringen i det här spelet
+        this.turerIVarvet = 0
         this.vaknar = 0           // klockslaget då Atlas vaknar
         this.klocka = null
         this.stangning = null
-        this.meddelande = ""
+
+        // Kort paus mellan turerna, så att alla hinner se vad som hände
+        this.paus = false
+        this.pausKlocka = null
+        this.kvarAvBomben = 0
+
+        // Det senaste som hände, så att skärmarna kan spela rätt animation
+        this.handelse = { nr: 0, typ: "", id: null, text: "" }
     }
 
     // --- Någon kopplar upp sig ---
@@ -36,16 +53,19 @@ export class Rum {
             return new Response(null, { status: 101, webSocket: skarm })
         }
 
-        const onskatNamn = new URL(request.url).searchParams.get("namn") || ""
+        const val = new URL(request.url).searchParams
+        const onskatNamn = val.get("namn") || ""
         const spelare = {
             id: crypto.randomUUID(),
             namn: this.ledigtNamn(onskatNamn),
+            figur: this.ledigFigur(val.get("figur")),
             liv: 0,               // den som kommer mitt i ett spel får titta på
+            plats: 0,             // slutplacering, 0 = var inte med
+            ratt: 0,              // antal rätta svar
             uppkoppling: uppkoppling
         }
 
         this.spelare.push(spelare)
-        this.meddelande = `${spelare.namn} är med!`
 
         uppkoppling.addEventListener("message", (event) => this.taEmot(spelare, event.data))
         uppkoppling.addEventListener("close", () => this.lamna(spelare))
@@ -55,6 +75,12 @@ export class Rum {
         this.berattaForAlla()
 
         return new Response(null, { status: 101, webSocket: skarm })
+    }
+
+    // Är den önskade figuren upptagen får man nästa lediga
+    ledigFigur(onskad) {
+        const lediga = FIGURER.filter((f) => !this.spelare.some((s) => s.figur === f))
+        return lediga.includes(onskad) ? onskad : lediga[0]
     }
 
     ledigtNamn(onskat) {
@@ -80,10 +106,10 @@ export class Rum {
         const nasta = hadeAtlas ? this.nastaSpelare() : null
 
         this.spelare.splice(plats, 1)
-        this.meddelande = `${spelare.namn} lämnade spelet.`
 
         if (this.spelare.length === 0) {
             clearTimeout(this.klocka)
+            clearTimeout(this.pausKlocka)
             clearTimeout(this.stangning)
             this.fas = "lobby"
             return
@@ -92,7 +118,8 @@ export class Rum {
         if (this.fas === "spel" && this.levande().length <= 1) {
             this.avslutaSpel()
         } else if (hadeAtlas) {
-            this.nyTur(nasta)
+            this.turId = nasta.id
+            this.pausa(PAUS_KAST, () => this.nyFlagga())
         }
 
         this.berattaForAlla()
@@ -112,7 +139,20 @@ export class Rum {
             this.starta(spelare, handelse)
         } else if (handelse?.typ === "gissa") {
             this.gissa(spelare, handelse)
+        } else if (handelse?.typ === "lobby") {
+            this.tillLobbyn(spelare)
         }
+    }
+
+    tillLobbyn(spelare) {
+        if (spelare === this.spelare[0] && this.fas === "slut") {
+            this.fas = "lobby"
+            this.berattaForAlla()
+        }
+    }
+
+    hande(typ, spelare, text) {
+        this.handelse = { nr: this.handelse.nr + 1, typ: typ, id: spelare.id, text: text }
     }
 
     starta(spelare, val) {
@@ -126,20 +166,35 @@ export class Rum {
 
         for (const s of this.spelare) {
             s.liv = this.startliv
+            s.plats = 0
+            s.ratt = 0
         }
 
+        // Värdens webbläsare minns vilka flaggor som visats, så att
+        // ett nytt rum fortsätter där det förra slutade
+        if (this.kortlek === null) {
+            const sedda = Array.isArray(val.visade) ? val.visade : []
+            this.visade = lander.map((l) => l.kod).filter((kod) => sedda.includes(kod))
+            this.kortlek = blanda(lander.filter((l) => !this.visade.includes(l.kod)))
+        }
+
+        this.varv = 0
+        this.turerIVarvet = 0
         this.fas = "spel"
         this.vaknar = 0
-        this.meddelande = "Schh, Atlas sover..."
+        this.kvarAvBomben = 0
+        this.paus = false
+        clearTimeout(this.pausKlocka)
         clearTimeout(this.stangning)
 
-        this.nyTur(this.spelare[Math.floor(Math.random() * this.spelare.length)])
+        this.turId = this.spelare[Math.floor(Math.random() * this.spelare.length)].id
+        this.nyFlagga()
         this.berattaForAlla()
     }
 
     gissa(spelare, handelse) {
         // Bara den som har Atlas får svara
-        if (this.fas !== "spel" || spelare.id !== this.turId) {
+        if (this.fas !== "spel" || this.paus || spelare.id !== this.turId) {
             return
         }
 
@@ -148,13 +203,15 @@ export class Rum {
             return
         }
 
-        const rattaSvar = [this.land.namn, ...(this.land.aven || [])].map(stada)
+        if (arRatt(gissning, this.land)) {
+            spelare.ratt = spelare.ratt + 1
+            this.hande("ratt", spelare, this.land.namn)
 
-        if (rattaSvar.includes(stada(gissning))) {
-            this.meddelande = `Rätt! ${spelare.namn} kunde ${this.land.namn}.`
-            this.nyTur(this.nastaSpelare())
+            // Kasta Atlas till nästa
+            this.turId = this.nastaSpelare().id
+            this.pausa(PAUS_KAST, () => this.nyFlagga())
         } else {
-            this.meddelande = `${spelare.namn} gissade ${gissning}. Fel!`
+            this.hande("fel", spelare, gissning)
         }
 
         this.berattaForAlla()
@@ -162,21 +219,67 @@ export class Rum {
 
     // --- Turer och tid ---
 
-    nyTur(spelare) {
-        this.turId = spelare.id
-
+    nyFlagga() {
         if (this.kortlek.length === 0) {
-            this.kortlek = blanda(lander)
+            this.blandaOm()
         }
         this.land = this.kortlek.pop()
+        this.visade.push(this.land.kod)
+        this.raknaTur()
 
         // Egen: ny tid varje tur. Gemensam: samma tid tickar vidare
         // tills Atlas har vaknat, och först då börjar en ny.
         if (this.lage === "egen") {
-            this.stallKlockan(SEKUNDER_PER_TUR)
-        } else if (this.vaknar === 0) {
-            this.stallKlockan(KORTASTE_BOMB + Math.random() * (LANGSTA_BOMB - KORTASTE_BOMB))
+            this.stallKlockan(this.turtid())
+        } else if (this.kvarAvBomben > 0) {
+            this.stallKlockan(this.kvarAvBomben)
+        } else {
+            // Bomben krymper lika mycket som turerna gör i läget "egen"
+            const krympning = this.turtid() / TIDER[0]
+            this.stallKlockan(krympning * (KORTASTE_BOMB + Math.random() * (LANGSTA_BOMB - KORTASTE_BOMB)))
         }
+    }
+
+    // Alla flaggor har visats. Börja om, men lägg de som nyss visades
+    // underst så att ingen kommer tillbaka direkt.
+    blandaOm() {
+        const nyss = this.visade.slice(-NYSS_VISADE)
+        const vantar = lander.filter((l) => nyss.includes(l.kod))
+        const resten = lander.filter((l) => !nyss.includes(l.kod))
+
+        this.kortlek = [...blanda(vantar), ...blanda(resten)]    // pop() tar från slutet
+        this.visade = []
+    }
+
+    // Ett varv är klart när lika många turer spelats som det finns levande
+    raknaTur() {
+        if (this.turerIVarvet >= this.levande().length) {
+            this.varv = this.varv + 1
+            this.turerIVarvet = 0
+        }
+        this.turerIVarvet = this.turerIVarvet + 1
+    }
+
+    turtid() {
+        const steg = Math.floor(this.varv / VARV_PER_TID)
+        return TIDER[Math.min(steg, TIDER.length - 1)]
+    }
+
+    // Stanna klockan en liten stund och gör sedan något
+    pausa(millisekunder, sedan) {
+        if (!this.paus) {
+            this.kvarAvBomben = Math.max(0, (this.vaknar - Date.now()) / 1000)
+        }
+
+        this.paus = true
+        clearTimeout(this.klocka)
+        clearTimeout(this.pausKlocka)
+
+        this.pausKlocka = setTimeout(() => {
+            this.paus = false
+            sedan()
+            this.berattaForAlla()
+        }, millisekunder)
     }
 
     stallKlockan(sekunder) {
@@ -191,16 +294,22 @@ export class Rum {
             return
         }
 
-        const nasta = this.nastaSpelare()
         forlorare.liv = forlorare.liv - 1
         this.vaknar = 0
-        this.meddelande = `Atlas vaknade hos ${forlorare.namn}! Det var ${this.land.namn}.`
+        this.hande("vaknade", forlorare, this.land.namn)
 
-        if (this.levande().length <= 1) {
-            this.avslutaSpel()
-        } else {
-            this.nyTur(nasta)
+        if (forlorare.liv === 0) {
+            forlorare.plats = this.levande().length + 1
         }
+
+        this.pausa(PAUS_VAKEN, () => {
+            if (this.levande().length <= 1) {
+                this.avslutaSpel()
+            } else {
+                this.turId = this.nastaSpelare().id
+                this.nyFlagga()
+            }
+        })
 
         this.berattaForAlla()
     }
@@ -223,12 +332,14 @@ export class Rum {
 
     avslutaSpel() {
         clearTimeout(this.klocka)
+        clearTimeout(this.pausKlocka)
+        this.paus = false
         this.fas = "slut"
         this.turId = null
 
         const vinnare = this.levande()[0]
         if (vinnare) {
-            this.meddelande = `${this.meddelande} ${vinnare.namn} vann!`
+            vinnare.plats = 1
         }
 
         this.vantaPaSpel()
@@ -261,14 +372,25 @@ export class Rum {
                 typ: "lage",
                 fas: this.fas,
                 lage: this.lage,
+                startliv: this.startliv,
                 dittId: mottagare.id,
                 vardId: this.spelare[0].id,
                 turId: this.turId,
-                flagga: spelas ? `https://flagcdn.com/w320/${this.land.kod}.png` : null,
+                paus: this.paus,
+                flagga: spelas ? `flaggor/${this.land.kod}.svg` : null,
                 // I läget "gemensam" är tiden hemlig
-                tidKvar: spelas && this.lage === "egen" ? this.vaknar - Date.now() : null,
-                meddelande: this.meddelande,
-                spelare: this.spelare.map((s) => ({ id: s.id, namn: s.namn, liv: s.liv }))
+                tidKvar: spelas && !this.paus && this.lage === "egen" ? this.vaknar - Date.now() : null,
+                tidTotalt: this.turtid() * 1000,
+                visade: this.visade,
+                handelse: this.handelse,
+                spelare: this.spelare.map((s) => ({
+                    id: s.id,
+                    namn: s.namn,
+                    figur: s.figur,
+                    liv: s.liv,
+                    plats: s.plats,
+                    ratt: s.ratt
+                }))
             }
 
             try {
@@ -278,15 +400,6 @@ export class Rum {
             }
         }
     }
-}
-
-// "  Österrike " och "osterrike" ska räknas som samma svar
-function stada(text) {
-    return text
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[^a-z]/g, "")
 }
 
 function blanda(lista) {
