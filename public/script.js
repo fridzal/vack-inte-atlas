@@ -9,6 +9,7 @@ const skapakort = hamta("skapakort")
 const sovkatt = hamta("sovkatt")
 const rumslista = hamta("rumslista")
 const hjalp = hamta("hjalp")
+const lamnaruta = hamta("lamnaruta")
 const namn = hamta("namn")
 const kod = hamta("kod")
 const ingang = hamta("ingang")
@@ -57,11 +58,11 @@ let senasteNr = null    // numret på den senaste händelsen vi visat
 let kattHos = null      // id på den som håller Atlas på skärmen
 
 // Kom man hit via en länk står rumskoden redan i adressen: ?rum=ABCD
-kod.value = new URLSearchParams(location.search).get("rum") || ""
+kod.value = new URLSearchParams(location.search).get("rum")?.toUpperCase() || ""
 
 function visaInbjudan() {
     const inbjuden = kod.value !== ""
-    kodrubrik.textContent = inbjuden ? `Du är bjuden till ${kod.value}` : "Gå med i ett rum"
+    kodrubrik.textContent = inbjuden ? `Du är bjuden till ${kod.value}` : "Har du en kod?"
     start.classList.toggle("inbjuden", inbjuden)
 }
 
@@ -135,6 +136,9 @@ for (const val of document.querySelectorAll("#figurval input")) {
     val.addEventListener("change", () => spara("figur", val.value))
 }
 
+// Ta bort felet så fort man börjar rätta det
+start.addEventListener("input", () => fel.textContent = "")
+
 hamta("hjalpknapp").addEventListener("click", () => hjalp.showModal())
 
 // Atlas byter sovställning ibland
@@ -196,43 +200,88 @@ function nyRumskod() {
 function gaIn(rum) {
     const protokoll = location.protocol === "https:" ? "wss" : "ws"
     const ditt = encodeURIComponent(namn.value.trim())
+    let stopptext = ""
 
-    server = new WebSocket(`${protokoll}://${location.host}/rum/${rum}?namn=${ditt}&figur=${valdFigur()}`)
+    server?.close()
+    const denna = new WebSocket(`${protokoll}://${location.host}/rum/${rum}?namn=${ditt}&figur=${valdFigur()}`)
+    server = denna
 
-    server.addEventListener("open", function () {
-        rumskod = rum
-        kod.value = rum
-        lankknapp.textContent = `Rum ${rum}`
-        history.replaceState(null, "", `?rum=${rum}`)
+    denna.addEventListener("open", function () {
+        if (server === denna) {
+            rumskod = rum
+            kod.value = rum
+            lankknapp.textContent = `Rum ${rum}`
+            history.replaceState(null, "", `?rum=${rum}`)
+        }
     })
 
-    server.addEventListener("message", function (event) {
+    // Har man lämnat rummet är server inte längre denna. Då struntar vi
+    // i det sista som kommer från det gamla rummet.
+    denna.addEventListener("message", function (event) {
         const handelse = JSON.parse(event.data)
+
+        if (server !== denna) {
+            return
+        }
 
         if (handelse.typ === "lage") {
             visa(handelse)
         } else if (handelse.typ === "stopp") {
-            fel.textContent = handelse.text
+            stopptext = handelse.text
         }
     })
 
-    server.addEventListener("close", function () {
-        start.hidden = false
-        visaInbjudan()
-        requestAnimationFrame(placeraStart)
-        rummet.hidden = true
-        slut.hidden = true
-        laget = null
-        vaknar = null
-        senasteNr = null
-        kattHos = null
-        figurer.textContent = ""
-
-        if (fel.textContent === "") {
-            fel.textContent = "Tappade kontakten med rummet. Gå in igen."
+    denna.addEventListener("close", function () {
+        if (server === denna) {
+            server = null
+            tillStugan()
+            fel.textContent = stopptext || "Tappade kontakten med rummet. Gå in igen."
         }
     })
 }
+
+function tillStugan() {
+    lamnaruta.close()
+    start.hidden = false
+    rummet.hidden = true
+    slut.hidden = true
+    laget = null
+    vaknar = null
+    senasteNr = null
+    kattHos = null
+    figurer.textContent = ""
+    visaInbjudan()
+    placeraStart()
+}
+
+// --- Lämna rummet ---
+
+function lamna() {
+    const gammal = server
+    server = null
+    gammal?.close()
+
+    // Glöm koden, annars ser det ut som att man är bjuden dit igen
+    kod.value = ""
+    history.replaceState(null, "", location.pathname)
+    tillStugan()
+    fel.textContent = ""
+}
+
+// Mitt i ett spel frågar vi först, så att ingen råkar åka ut
+hamta("lamnaknapp").addEventListener("click", function () {
+    const jagSpelar = laget?.spelare.some((s) => s.id === laget.dittId && s.liv > 0)
+
+    if (laget?.fas === "spel" && jagSpelar) {
+        lamnaruta.showModal()
+    } else {
+        lamna()
+    }
+})
+
+hamta("stannaknapp").addEventListener("click", () => lamnaruta.close())
+hamta("lamnaandaknapp").addEventListener("click", lamna)
+hamta("gahemknapp").addEventListener("click", lamna)
 
 async function kopieraLank(knapp) {
     const text = knapp.textContent
@@ -303,6 +352,11 @@ function visa(l) {
     const spelas = l.fas === "spel"
     const jagArVard = l.dittId === l.vardId
     const minTur = spelas && !l.paus && l.turId === l.dittId
+
+    // Tog spelet slut medan man funderade på att lämna finns inget att fråga om
+    if (l.fas !== "spel") {
+        lamnaruta.close()
+    }
 
     start.hidden = true
     rummet.hidden = l.fas === "slut"

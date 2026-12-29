@@ -14,23 +14,19 @@
         <header>
             <h1>Väck inte Atlas</h1>
             <p>Gissa flaggan och kasta katten vidare innan han vaknar</p>
+            <button id="hjalpknapp" type="button">Så spelar man</button>
         </header>
 
         <!-- Atlas sover på mattan och byter ställning ibland -->
         <div id="sovplats">
             <img class="matta" src="bilder/matta.webp" alt="">
             <img id="sovkatt" src="bilder/atlas-boll.png" alt="Atlas sover">
-            <span class="zzz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span>
         </div>
 
-        <div id="vanster">
+        <div id="korten">
             <section id="spelarkort" class="papper">
-                <div class="rubrik">
-                    <h2>Vem är du?</h2>
-                    <button id="hjalpknapp" class="lank" type="button">Så spelar man</button>
-                </div>
-                <label for="namn">Namn</label>
-                <input type="text" id="namn" maxlength="16" autocomplete="off">
+                <h2><label for="namn">Vem är du?</label></h2>
+                <input type="text" id="namn" maxlength="16" placeholder="Namn" autocomplete="off">
                 <fieldset id="figurval">
                     <legend class="osynlig">Välj figur</legend>
                     <label><input type="radio" name="figur" value="bjorn" checked><img src="bilder/figur-bjorn.webp" alt="Björn"></label>
@@ -45,7 +41,7 @@
             </section>
 
             <form id="kodkort" class="papper">
-                <h2 id="kodrubrik">Gå med i ett rum</h2>
+                <h2 id="kodrubrik">Har du en kod?</h2>
                 <div class="rad">
                     <input type="text" id="kod" maxlength="4" autocomplete="off" aria-label="Rumskod" placeholder="Kod">
                     <button id="ingang">Gå med</button>
@@ -94,9 +90,23 @@
         <form method="dialog"><button>Jag fattar</button></form>
     </dialog>
 
+    <dialog id="lamnaruta" class="papper" aria-labelledby="lamnarubrik">
+        <h2 id="lamnarubrik">Lämna rummet?</h2>
+        <p>Spelet är igång. Går du ut nu kan du inte fortsätta med dina hjärtan.</p>
+        <div class="tva">
+            <button id="stannaknapp" type="button">Stanna</button>
+            <button id="lamnaandaknapp" type="button">Lämna</button>
+        </div>
+    </dialog>
+
     <!-- 2. Rummet där alla syns -->
     <main id="rummet" hidden>
         <button id="lankknapp" type="button"></button>
+
+        <button id="lamnaknapp" type="button" aria-label="Lämna rummet">
+            <img src="bilder/dorr.webp" alt="">
+            <span>Lämna</span>
+        </button>
 
         <!-- script.js ställer ut figurerna och Atlas här -->
         <div id="scen">
@@ -160,6 +170,7 @@
             <button id="igenknapp" type="button">Spela igen</button>
             <button id="andraknapp" type="button">Ändra regler</button>
         </div>
+        <button id="gahemknapp" type="button">Lämna rummet</button>
     </section>
 
     <!-- Läses upp för den som använder skärmläsare, syns inte -->
