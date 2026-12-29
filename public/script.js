@@ -31,6 +31,7 @@ const tid = hamta("tid")
 const svarsform = hamta("svarsform")
 const svar = hamta("svar")
 const skickaknapp = hamta("skickaknapp")
+const bytknapp = hamta("bytknapp")
 const installningar = hamta("installningar")
 const lage = hamta("lage")
 const antalLiv = hamta("antalLiv")
@@ -342,6 +343,13 @@ svarsform.addEventListener("submit", function (event) {
 
 // Låt markören stå kvar i fältet när man trycker på knappen
 skickaknapp.addEventListener("pointerdown", (event) => event.preventDefault())
+bytknapp.addEventListener("pointerdown", (event) => event.preventDefault())
+
+bytknapp.addEventListener("click", function () {
+    skicka({ typ: "byt" })
+    svar.value = ""
+    svar.focus({ preventScroll: true })
+})
 
 // --- Visa det servern berättar ---
 
@@ -376,8 +384,9 @@ function visa(l) {
     svarsform.hidden = !spelas
 
     // Fältet låses aldrig helt, för då fälls mobilens tangentbord ihop
-    svarsform.classList.toggle("inteMinTur", !minTur)
-    skickaknapp.disabled = !minTur
+    svarsform.classList.toggle("inteMinTur", !minTur || l.byter)
+    skickaknapp.disabled = bytknapp.disabled = !minTur || l.byter
+    bytknapp.hidden = l.lage !== "gemensam"
 
     if (spelas && flagga.getAttribute("src") !== l.flagga) {
         flagga.src = l.flagga
@@ -662,6 +671,9 @@ function spelaUpp(handelse) {
         upplasning.textContent = `Atlas vaknade. Det var ${handelse.text}.`
         spelaKlass(scen, "skakar")
         spelaKlass(ruta, "klost")
+    } else if (handelse.typ === "byt") {
+        facit.textContent = handelse.text
+        upplasning.textContent = `Byter flagga. Det var ${handelse.text}.`
     } else {
         const ratt = handelse.typ === "ratt"
         const bubbla = document.createElement("div")
@@ -695,7 +707,7 @@ function visaTid() {
         return
     }
 
-    if (!laget.paus) {
+    if (!laget.paus && !laget.byter) {
         facit.textContent = ""
     }
 

@@ -13,6 +13,7 @@ const NYSS_VISADE = 20            // flaggor som får vänta när leken blandas 
 const MINUTER_UTAN_SPEL = 15      // sedan stängs ett bortglömt rum
 const PAUS_KAST = 900             // millisekunder medan Atlas flyger
 const PAUS_VAKEN = 2400           // millisekunder medan Atlas är arg
+const BYTESTID = 3000             // millisekunder det kostar att byta flagga
 
 const FIGURER = ["bjorn", "hare", "gravling", "alg", "uggla", "varg", "baver", "tvattbjorn"]
 
@@ -36,6 +37,10 @@ export class Rum {
         this.paus = false
         this.pausKlocka = null
         this.kvarAvBomben = 0
+
+        // Den som har Atlas väntar på en ny flagga (bara i läget "gemensam")
+        this.byter = false
+        this.bytesKlocka = null
 
         // Det senaste som hände, så att skärmarna kan spela rätt animation
         this.handelse = { nr: 0, typ: "", id: null, text: "" }
@@ -111,6 +116,7 @@ export class Rum {
             clearTimeout(this.klocka)
             clearTimeout(this.pausKlocka)
             clearTimeout(this.stangning)
+            this.avbrytByte()
             this.fas = "lobby"
             return
         }
@@ -139,6 +145,8 @@ export class Rum {
             this.starta(spelare, handelse)
         } else if (handelse?.typ === "gissa") {
             this.gissa(spelare, handelse)
+        } else if (handelse?.typ === "byt") {
+            this.bytFlagga(spelare)
         } else if (handelse?.typ === "lobby") {
             this.tillLobbyn(spelare)
         }
@@ -194,7 +202,7 @@ export class Rum {
 
     gissa(spelare, handelse) {
         // Bara den som har Atlas får svara
-        if (this.fas !== "spel" || this.paus || spelare.id !== this.turId) {
+        if (this.fas !== "spel" || this.paus || this.byter || spelare.id !== this.turId) {
             return
         }
 
@@ -217,14 +225,43 @@ export class Rum {
         this.berattaForAlla()
     }
 
+    // Kan man inte flaggan får man byta den, men bomben tickar vidare
+    // medan man väntar. Med egen tid är turerna så korta att det inte behövs.
+    bytFlagga(spelare) {
+        const farByta = this.fas === "spel" && this.lage === "gemensam" && !this.paus && !this.byter
+        if (!farByta || spelare.id !== this.turId) {
+            return
+        }
+
+        this.byter = true
+        this.hande("byt", spelare, this.land.namn)
+
+        this.bytesKlocka = setTimeout(() => {
+            this.byter = false
+            this.draFlagga()
+            this.berattaForAlla()
+        }, BYTESTID)
+
+        this.berattaForAlla()
+    }
+
+    avbrytByte() {
+        clearTimeout(this.bytesKlocka)
+        this.byter = false
+    }
+
     // --- Turer och tid ---
 
-    nyFlagga() {
+    draFlagga() {
         if (this.kortlek.length === 0) {
             this.blandaOm()
         }
         this.land = this.kortlek.pop()
         this.visade.push(this.land.kod)
+    }
+
+    nyFlagga() {
+        this.draFlagga()
         this.raknaTur()
 
         // Egen: ny tid varje tur. Gemensam: samma tid tickar vidare
@@ -272,6 +309,7 @@ export class Rum {
         }
 
         this.paus = true
+        this.avbrytByte()
         clearTimeout(this.klocka)
         clearTimeout(this.pausKlocka)
 
@@ -333,6 +371,7 @@ export class Rum {
     avslutaSpel() {
         clearTimeout(this.klocka)
         clearTimeout(this.pausKlocka)
+        this.avbrytByte()
         this.paus = false
         this.fas = "slut"
         this.turId = null
@@ -377,6 +416,7 @@ export class Rum {
                 vardId: this.spelare[0].id,
                 turId: this.turId,
                 paus: this.paus,
+                byter: this.byter,
                 flagga: spelas ? `flaggor/${this.land.kod}.svg` : null,
                 // I läget "gemensam" är tiden hemlig
                 tidKvar: spelas && !this.paus && this.lage === "egen" ? this.vaknar - Date.now() : null,

@@ -796,7 +796,7 @@ dialog h2 {
 }
 
 #svarsform {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1fr auto auto;
     padding: 10px 14px 12px;
     background: var(--tra);
 }
@@ -972,6 +972,14 @@ dialog h2 {
 
     #svarsform {
         padding: 6px 10px 8px;
+    }
+
+    #svarsform button {
+        padding-inline: 16px;
+    }
+
+    #bytknapp span {
+        display: none;
     }
 
     .skylt {
